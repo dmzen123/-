@@ -16,9 +16,27 @@
 <section class="panel"><h2>四、每日請假設定</h2><div class="muted">請假以實際日期設定。安排連續出差日期時，兩位人員在整段期間都必須可出勤。</div><div class="three"><div><label>人員</label><select id="leavePerson"></select></div><div><label>請假日期</label><input type="date" id="leaveDate"></div><div style="align-self:end"><button id="addLeave">新增請假日</button></div></div><div id="leaveList" class="chips"></div></section>
 <section class="panel"><h2>五、案件／人員歷史查詢</h2><div class="grid"><div><label>選擇案件（可輸入名稱搜尋）</label><div class="case-entry-wrap"><input id="queryCase" autocomplete="off" placeholder="輸入案件名稱或點選下拉清單"><div id="queryCaseSuggestions" class="case-suggestions hidden"></div></div></div><div><label>查詢人員</label><input id="queryPerson" placeholder="例如：王小明"></div></div><div class="actions"><button id="searchHistory">查詢歷史紀錄</button></div><div id="historyResult"></div></section>
 <section class="panel"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:10px">六、出勤統計與備份<button id="updateStats" class="secondary small" style="flex-shrink:0">更新</button></h2><div id="stats"></div><div class="actions"><button id="backup">下載完整備份 JSON</button><button id="importBtn" class="secondary">匯入備份</button><button id="csvBtn" class="secondary">匯出案件歷史 CSV</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></section>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
 <script>
+(async()=>{
 'use strict';
+const loadSupabaseSDK = (url) => new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=url; script.async=true;
+  script.onload=()=>resolve(); script.onerror=()=>reject(new Error('載入失敗：'+url));
+  document.head.appendChild(script);
+});
+try {
+  await loadSupabaseSDK('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+} catch (firstError) {
+  try { await loadSupabaseSDK('https://unpkg.com/@supabase/supabase-js@2'); }
+  catch (secondError) {
+    const el=document.getElementById('cloudStatus');
+    if(el){el.textContent='無法載入 Supabase 連線元件。請確認網路未封鎖 jsDelivr／unpkg CDN。';el.className='status error';}
+    console.error('Supabase SDK 載入失敗',firstError,secondError);
+    return;
+  }
+}
+
 const KEY='pairing_date_experience_v3', OLD='random_pairing_app_v1';
 const $=id=>document.getElementById(id), uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -261,4 +279,5 @@ $('csvBtn').onclick=()=>{const rows=[['月份','週別','案件','開始日','�
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function init(){state.currentMonth=currentMonth;readOnly=!!state.archives[currentMonth];renderPeople();renderCaseCatalog();renderArchives();$('monthPick').value=currentMonth;if(!state.months[currentMonth]&&!state.archives[currentMonth])state.months[currentMonth]=freshMonth(currentMonth);renderPlanner();renderLeaves();renderStats();setManagerUI();save()}
 bootCloud();
+})();
 </script></body></html>
