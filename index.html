@@ -9,7 +9,11 @@
 <body>
 <h1>隨機配對排班與案件經驗管理</h1>
 <div class="sub">公開瀏覽免登入；管理者登入後可編輯。排班、請假與歷史資料統一儲存在雲端資料庫。</div>
-<section class="panel" id="cloudPanel"><h2>雲端連線／管理者登入</h2><div id="cloudStatus" class="status">正在連線雲端資料庫…</div><div class="inline" id="loginArea" style="margin-top:10px"><input id="adminUsername" type="text" autocomplete="username" placeholder="管理者帳號" style="max-width:200px"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="管理者密碼" style="max-width:220px"><button id="loginBtn">管理者登入</button><button id="logoutBtn" class="secondary hidden">登出</button><span id="roleLabel" class="muted">一般瀏覽模式</span></div></section>
+<section class="panel" id="cloudPanel"><h2>雲端連線／管理者登入</h2><div id="cloudStatus" class="status">正在連線雲端資料庫…</div><div class="inline" id="loginArea" style="margin-top:10px"><input id="adminUsername" type="text" autocomplete="username" placeholder="管理者帳號" style="max-width:200px"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="管理者密碼" style="max-width:220px"><button id="loginBtn">管理者登入</button><button id="logoutBtn" class="secondary hidden">登出</button><span id="roleLabel" class="muted">一般瀏覽模式</span></div>
+<div id="changePasswordPanel" class="hidden" style="margin-top:14px;border-top:1px solid #e4e9f0;padding-top:12px;max-width:760px">
+<h3>修改我的密碼</h3><div class="hint">最高管理者與一般管理者皆可修改自己的密碼。新密碼至少 8 個字元。</div>
+<div class="three"><div><label for="currentPassword">目前密碼</label><input id="currentPassword" type="password" autocomplete="current-password" placeholder="輸入目前密碼"></div><div><label for="newPassword">新密碼</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="至少 8 個字元"></div><div><label for="confirmNewPassword">確認新密碼</label><input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="再次輸入新密碼"></div></div>
+<div class="actions"><button id="changePasswordBtn" type="button">修改密碼</button></div><div id="changePasswordStatus" class="status" style="margin-top:8px">請輸入目前密碼及新密碼。</div></div></section>
 <section class="panel"><h2>一、人員設定</h2><div><label>人員名單（每行一人）</label><textarea id="peopleInput" placeholder="王小明&#10;孫大寶"></textarea><button id="savePeople">更新人員名單</button></div><div class="actions"><button id="adminOpen" class="secondary small">管理者設定</button><span class="muted">管理者設定需密碼進入</span></div><div id="adminPanel" class="hidden" style="margin-top:14px;border-top:1px solid #e4e9f0;padding-top:14px"><h3>管理者專用設定</h3><div class="lock">此區僅在管理者登入後顯示。</div>
 <div id="ownerTools" class="hidden" style="border:1px solid #dbe5f1;border-radius:9px;padding:12px;margin:12px 0;background:#f8faff">
 <h3>最高管理者：新增一般管理者</h3>
@@ -73,6 +77,7 @@ function setManagerUI(){
  $('roleLabel').textContent=isOwner?'已登入最高管理者':(isManager?'已登入管理者':'一般瀏覽模式（免登入）');
  $('ownerTools').classList.toggle('hidden',!isOwner);
  $('loginBtn').classList.toggle('hidden',isManager);$('adminUsername').classList.toggle('hidden',isManager);$('adminPassword').classList.toggle('hidden',isManager);$('logoutBtn').classList.toggle('hidden',!isManager);
+ $('changePasswordPanel').classList.toggle('hidden',!isManager);
  $('adminOpen').classList.toggle('hidden',!isManager);$('savePeople').classList.toggle('hidden',!isManager);$('peopleInput').readOnly=!isManager;
  $('addCaseCatalog').classList.toggle('hidden',!isManager);$('newCaseName').classList.toggle('hidden',!isManager);
  ['archiveMonth','unarchiveMonth','addLeave','backup','importBtn','csvBtn'].forEach(id=>$(id)?.classList.toggle('hidden',!isManager));
@@ -112,6 +117,26 @@ async function refreshCloud(){try{const {data:{user}}=await sbClient.auth.getUse
  if(isManager)await getRevision();state=await loadCloudState();currentMonth=today().slice(0,7);state.currentMonth=currentMonth;readOnly=!!state.archives[currentMonth];cloudReady=false;init();cloudReady=true;setManagerUI();cloudMessage(isManager?'已連線雲端，管理者權限已啟用。':'已連線雲端，目前為免登入瀏覽模式。');}catch(e){cloudMessage('雲端連線失敗：'+(e.message||e),true);console.error(e);}}
 $('loginBtn').onclick=async()=>{const username=$('adminUsername').value.trim(),password=$('adminPassword').value;if(!username||!password){cloudMessage('請輸入管理者帳號和密碼。',true);return;}const {data,error}=await sbClient.functions.invoke('admin-account',{body:{operation:'login',username,password}});if(error){cloudMessage('登入服務連線失敗：'+(error.message||error),true);return;}if(!data?.session){cloudMessage(data?.error||'帳號或密碼錯誤。',true);return;}const {error:sessionError}=await sbClient.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(sessionError){cloudMessage('登入狀態建立失敗：'+sessionError.message,true);return;}await refreshCloud();};
 $('logoutBtn').onclick=async()=>{await sbClient.auth.signOut();window.__cloudUserId=null;isManager=false;await refreshCloud();};
+$('changePasswordBtn').onclick=async()=>{
+ const currentPassword=$('currentPassword').value,newPassword=$('newPassword').value,confirmPassword=$('confirmNewPassword').value;
+ const status=$('changePasswordStatus'),button=$('changePasswordBtn');
+ const show=(message,error=false)=>{status.textContent=message;status.className='status'+(error?' error':' success')};
+ if(!isManager){show('請先登入管理者帳號。',true);return;}
+ if(!currentPassword){show('請輸入目前密碼。',true);return;}
+ if(newPassword.length<8){show('新密碼至少需要 8 個字元。',true);return;}
+ if(newPassword!==confirmPassword){show('兩次輸入的新密碼不一致。',true);return;}
+ if(currentPassword===newPassword){show('新密碼不可與目前密碼相同。',true);return;}
+ if(!confirm('確定要修改目前登入帳號的密碼？'))return;
+ button.disabled=true;show('正在修改密碼…');
+ try{
+  const {data,error}=await sbClient.functions.invoke('admin-account',{body:{operation:'change_password',current_password:currentPassword,new_password:newPassword}});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  $('currentPassword').value='';$('newPassword').value='';$('confirmNewPassword').value='';
+  show('密碼修改成功！目前登入狀態會維持不變。');
+ }catch(e){show('修改失敗：'+(e.message||String(e)),true);console.error('change_password failed',e);}
+ finally{button.disabled=false;}
+};
 $('createManagerBtn').onclick=async()=>{
  const username=$('newManagerUsername').value.trim(),password=$('newManagerPassword').value;
  const status=$('managerCreateStatus'),button=$('createManagerBtn');
