@@ -17,13 +17,18 @@
 <div class="two"><div><label for="newManagerUsername">新管理者帳號</label><input id="newManagerUsername" type="text" autocomplete="off" placeholder="例如 hongyi" maxlength="30"></div><div><label for="newManagerPassword">設定密碼（至少 8 個字元）</label><input id="newManagerPassword" type="password" autocomplete="new-password" placeholder="請設定新管理者密碼"></div></div>
 <div class="actions"><button id="createManagerBtn" type="button">建立一般管理者</button></div>
 <div id="managerCreateStatus" class="status" style="margin-top:8px">建立後請將帳號與密碼安全地交給該管理者。</div>
+<h3 style="margin-top:16px">一般管理者帳號管理</h3>
+<div class="hint">可查看一般管理者帳號、停用／重新啟用或刪除。停用不會刪除帳號資料；刪除後無法復原。</div>
+<div class="actions"><button id="refreshManagersBtn" type="button" class="secondary">重新整理管理者清單</button></div>
+<div id="managerListStatus" class="status" style="margin-top:8px">按「重新整理管理者清單」載入帳號。</div>
+<div id="managerList"></div>
 </div>
 <label>案件清單（每行一個案件，可整批貼上；儲存後前台即可下拉搜尋）</label><textarea id="adminCaseListInput" placeholder="森霸電廠&#10;森林小學&#10;南科半導體二期" style="min-height:130px"></textarea><div class="hint">一行一個案件名稱。重新貼上並儲存會更新案件清單；既有案件的人員限制會依相同名稱保留。</div><label>禁配組合（每行兩人，以逗號分隔）</label><textarea id="banInput" placeholder="人員甲,人員乙"></textarea><label>案件指定可出勤人員（每行一筆，格式請看下方說明）</label><textarea id="caseRuleInput" placeholder="協和電廠,必須一人,張証皓&#10;特殊案件B,必須一人限搭配,張証皓,王小明,李小華&#10;特殊案件C,全員限定,張証皓,王小明,李小華&#10;森霸,至少一位指定人員,張証皓|張鈞維,王小明|李小華"></textarea><div class="hint">四種格式：<br>1. 案件,必須一人,指定人員（該組必須包含此人，另一人不限）<br>2. 案件,必須一人限搭配,指定人員,可搭配人員A,可搭配人員B（必須包含指定人員，另一人只能從後續名單選）<br>3. 案件,全員限定,人員A,人員B……（兩人都必須在名單內）<br>4. 案件,至少一位指定人員,第一組人員A|第一組人員B,搭配人員A|搭配人員B（兩人中至少一人須來自第一組；另一人可來自搭配名單；第一組兩人也可同時出勤）<br>未列在此處的案件不限制人員。第一組與搭配名單請用「|」分隔。</div><div class="actions"><button id="saveBans">儲存管理者設定</button><button id="adminClose" class="secondary">關閉設定</button></div></div></section>
 <section class="panel"><details><summary style="cursor:pointer;font-weight:600">二、案件清單（展開查看及管理案件）</summary><div class="muted" style="margin:8px 0">可新增、刪除案件名稱。排班時可從清單搜尋選擇；特殊案件的人員限制仍由管理者設定。</div><div class="inline" style="margin:8px 0"><input id="newCaseName" placeholder="輸入新的案件名稱" style="flex:1;min-width:180px"><button id="addCaseCatalog">新增案件</button></div><div id="caseCatalog" class="chips"></div></details></section>
 <section class="panel"><h2>三、月份排班</h2><div class="grid"><div><label>目前排班月份</label><input type="month" id="monthPick"></div><div><label>歷史月份</label><select id="archivePick"><option value="">選擇已封存月份</option></select></div></div><div class="actions"><button id="newMonth" class="secondary">建立／切換月份</button><button id="archiveMonth">保存本月紀錄（封存）</button><button id="unarchiveMonth" class="secondary">解封存所選月份</button><span id="monthState" class="lock"></span></div><div id="planner"></div><div id="status" class="status">先建立人員名單，再設定各週日期、請假及各組案件與連續出差天數。</div></section>
 <section class="panel"><h2>四、每日請假設定</h2><div class="muted">請假以實際日期設定。安排連續出差日期時，兩位人員在整段期間都必須可出勤。</div><div class="three"><div><label>人員</label><select id="leavePerson"></select></div><div><label>請假日期</label><input type="date" id="leaveDate"></div><div style="align-self:end"><button id="addLeave">新增請假日</button></div></div><div id="leaveList" class="chips"></div></section>
 <section class="panel"><h2>五、案件／人員歷史查詢</h2><div class="grid"><div><label>選擇案件（可輸入名稱搜尋）</label><div class="case-entry-wrap"><input id="queryCase" autocomplete="off" placeholder="輸入案件名稱或點選下拉清單"><div id="queryCaseSuggestions" class="case-suggestions hidden"></div></div></div><div><label>查詢人員</label><input id="queryPerson" placeholder="例如：王小明"></div></div><div class="actions"><button id="searchHistory">查詢歷史紀錄</button></div><div id="historyResult"></div></section>
-<section class="panel"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:10px">六、出勤統計與備份<button id="updateStats" class="secondary small" style="flex-shrink:0">更新</button></h2><div id="stats"></div><div class="actions"><button id="backup">下載完整備份 JSON</button><button id="importBtn" class="secondary">匯入備份</button><button id="csvBtn" class="secondary">匯出案件歷史 CSV</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></section>
+<section class="panel"><h2 style="display:flex;justify-content:space-between;align-items:center;gap:10px">六、出勤統計與備份<button id="updateStats" class="secondary small" style="flex-shrink:0">更新統計</button></h2><div class="two"><div><label for="statsStart">統計開始日期</label><input id="statsStart" type="date"></div><div><label for="statsEnd">統計結束日期</label><input id="statsEnd" type="date"></div></div><div class="hint">預設統計當月份；可自行選擇跨月份、跨年度的日期範圍。只計算日期有落在所選範圍內且已指定人員的任務。</div><div id="stats"></div><div class="actions"><button id="backup">下載完整備份 JSON</button><button id="importBtn" class="secondary">匯入備份</button><button id="csvBtn" class="secondary">匯出案件歷史 CSV</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></section>
 <script>
 (async()=>{
 'use strict';
@@ -104,7 +109,7 @@ async function loadCloudState(){
 async function cloudSave(){if(!cloudReady||!isManager)return;if(saveInFlight){saveAgain=true;return;}saveInFlight=true;try{const {data,error}=await sbClient.rpc('admin_replace_state',{p_payload:state,p_expected_revision:cloudRevision});if(error)throw error;cloudRevision=Number(data?.revision??cloudRevision+1);cloudMessage('雲端資料已同步。');msg('資料已成功儲存至雲端。',false,true);return true;}catch(e){cloudMessage('雲端儲存失敗：'+(e.message||e),true);msg('雲端儲存失敗，請勿關閉頁面；請重新載入雲端資料後再操作。',true);console.error(e);return false;}finally{saveInFlight=false;if(saveAgain){saveAgain=false;cloudSave();}}}
 async function getRevision(){const {data,error}=await sbClient.rpc('admin_get_revision');if(error)throw error;cloudRevision=Number(data||0);}
 async function refreshCloud(){try{const {data:{user}}=await sbClient.auth.getUser();window.__cloudUserId=user?.id||null;isManager=false;isOwner=false;if(user){const {data:role,error}=await sbClient.rpc('admin_get_my_role');if(!error&&role){isManager=true;isOwner=role==='owner';}else{await sbClient.auth.signOut();window.__cloudUserId=null;}}
- if(isManager)await getRevision();state=await loadCloudState();currentMonth=state.currentMonth||today().slice(0,7);readOnly=!!state.archives[currentMonth];cloudReady=false;init();cloudReady=true;setManagerUI();cloudMessage(isManager?'已連線雲端，管理者權限已啟用。':'已連線雲端，目前為免登入瀏覽模式。');}catch(e){cloudMessage('雲端連線失敗：'+(e.message||e),true);console.error(e);}}
+ if(isManager)await getRevision();state=await loadCloudState();currentMonth=today().slice(0,7);state.currentMonth=currentMonth;readOnly=!!state.archives[currentMonth];cloudReady=false;init();cloudReady=true;setManagerUI();cloudMessage(isManager?'已連線雲端，管理者權限已啟用。':'已連線雲端，目前為免登入瀏覽模式。');}catch(e){cloudMessage('雲端連線失敗：'+(e.message||e),true);console.error(e);}}
 $('loginBtn').onclick=async()=>{const username=$('adminUsername').value.trim(),password=$('adminPassword').value;if(!username||!password){cloudMessage('請輸入管理者帳號和密碼。',true);return;}const {data,error}=await sbClient.functions.invoke('admin-account',{body:{operation:'login',username,password}});if(error){cloudMessage('登入服務連線失敗：'+(error.message||error),true);return;}if(!data?.session){cloudMessage(data?.error||'帳號或密碼錯誤。',true);return;}const {error:sessionError}=await sbClient.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(sessionError){cloudMessage('登入狀態建立失敗：'+sessionError.message,true);return;}await refreshCloud();};
 $('logoutBtn').onclick=async()=>{await sbClient.auth.signOut();window.__cloudUserId=null;isManager=false;await refreshCloud();};
 $('createManagerBtn').onclick=async()=>{
@@ -121,10 +126,41 @@ $('createManagerBtn').onclick=async()=>{
   if(error)throw error;
   if(data?.error)throw new Error(data.error);
   $('newManagerUsername').value='';$('newManagerPassword').value='';
-  show(`一般管理者「${username}」已建立成功。請安全地將帳號與密碼交給對方。`);
+  show(`一般管理者「${username}」已建立成功。請安全地將帳號與密碼交給對方。`);await loadManagerList();
  }catch(e){show('建立失敗：'+(e.message||String(e)),true);console.error('create_manager failed',e);}
  finally{button.disabled=false;}
 };
+async function loadManagerList(){
+ const status=$('managerListStatus'),box=$('managerList'),button=$('refreshManagersBtn');
+ if(!isOwner){status.textContent='只有最高管理者可以查看管理者清單。';status.className='status error';return;}
+ button.disabled=true;status.textContent='正在載入管理者清單…';status.className='status';
+ try{
+  const {data,error}=await sbClient.functions.invoke('admin-account',{body:{operation:'list_managers'}});
+  if(error)throw error;
+  if(data?.error)throw new Error(data.error);
+  const managers=data?.managers||[];
+  if(!managers.length){box.innerHTML='';status.textContent='目前沒有一般管理者帳號。';status.className='status success';return;}
+  box.innerHTML='<table><thead><tr><th>帳號</th><th>狀態</th><th>操作</th></tr></thead><tbody>'+managers.map(m=>`<tr><td>${esc(m.username)}</td><td>${m.is_active?'使用中':'已停用'}</td><td><div class="actions" style="margin:0"><button type="button" class="small secondary" data-manager-active="${esc(m.user_id)}" data-active="${m.is_active?'false':'true'}">${m.is_active?'停用':'重新啟用'}</button><button type="button" class="small danger" data-manager-delete="${esc(m.user_id)}">刪除</button></div></td></tr>`).join('')+'</tbody></table>';
+  status.textContent=`目前共有 ${managers.length} 個一般管理者帳號。`;status.className='status success';
+  box.querySelectorAll('[data-manager-active]').forEach(btn=>btn.onclick=async()=>{
+   const active=btn.dataset.active==='true',id=btn.dataset.managerActive;
+   const name=managers.find(x=>x.user_id===id)?.username||'此帳號';
+   if(!confirm(`確定${active?'重新啟用':'停用'}管理者「${name}」？`))return;
+   btn.disabled=true;
+   try{const {data,error}=await sbClient.functions.invoke('admin-account',{body:{operation:'set_manager_active',user_id:id,active}});if(error)throw error;if(data?.error)throw new Error(data.error);await loadManagerList();}
+   catch(e){status.textContent=(e.message||String(e));status.className='status error';btn.disabled=false;}
+  });
+  box.querySelectorAll('[data-manager-delete]').forEach(btn=>btn.onclick=async()=>{
+   const id=btn.dataset.managerDelete,name=managers.find(x=>x.user_id===id)?.username||'此帳號';
+   if(!confirm(`確定永久刪除管理者「${name}」？此操作無法復原。`))return;
+   btn.disabled=true;
+   try{const {data,error}=await sbClient.functions.invoke('admin-account',{body:{operation:'delete_manager',user_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error);await loadManagerList();}
+   catch(e){status.textContent=(e.message||String(e));status.className='status error';btn.disabled=false;}
+  });
+ }catch(e){box.innerHTML='';status.textContent='讀取管理者清單失敗：'+(e.message||String(e));status.className='status error';}
+ finally{button.disabled=false;}
+}
+$('refreshManagersBtn').onclick=loadManagerList;
 sbClient.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){isManager=false;isOwner=false;window.__cloudUserId=null;state.bans=[];(state.caseCatalog||[]).forEach(c=>c.rule={type:'none'});for(const group of ['months','archives'])for(const md of Object.values(state[group]||{}))for(const period of md.periods||[])for(const task of period.tasks||[])task.caseAllowed={};$('adminPanel').classList.add('hidden');setManagerUI();if(cloudReady){renderPeople();renderCaseCatalog();renderPlanner();renderLeaves();}}});
 async function bootCloud(){if(!sbClient){cloudMessage('無法載入 Supabase 連線元件（CDN 載入失敗），請確認網路連線後重新整理。',true);return;}await refreshCloud();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -262,18 +298,24 @@ function drawOneTask(periodIndex,taskIndex){
 }
 function drawAll(){if(readOnly)return;try{if(state.people.length<1)throw Error('請先輸入至少一位人員。');const md=monthData();validateExisting(md);const draft=JSON.parse(JSON.stringify(md));for(const p of draft.periods){if(!p.start||!p.end||p.end<p.start)throw Error(`${p.label} 請先設定正確的週別。`);const used=new Set();for(let ti=0;ti<p.tasks.length;ti++){const t=p.tasks[ti];if(!t.cases?.length)continue;const size=Math.max(1,Math.min(3,Number(t.teamSize)||2)),fixed=[t.p1,t.p2,t.p3].filter(Boolean);if(fixed.length>size)throw Error(`${p.label} 第 ${ti+1} 組指定的人數超過目前設定人數。`);const candidates=[];const choose=(from,team)=>{if(team.length===size){if(!fixed.every(x=>team.includes(x))||team.some(x=>used.has(x)))return;for(let x=0;x<team.length;x++)for(let y=x+1;y<team.length;y++)if(banned(team[x],team[y]))return;if(!eligibleForCases(team,t.cases,t))return;const run=firstRun(p,team,Number(t.days)||1,draft,t);if(!run)return;const prior=records().some(r=>r.archived&&taskPeople(r).some(x=>team.includes(x))&&(r.cases||[]).some(c=>t.cases.some(x=>x.toLocaleLowerCase()===String(c).toLocaleLowerCase())));const counts={};for(const name of state.people)counts[name]=0;for(const period of draft.periods)for(const task of period.tasks||[])if(task!==t&&task.cases?.length)for(const name of taskPeople(task))counts[name]=(counts[name]||0)+1;const loads=team.map(name=>counts[name]||0).sort((a,b)=>b-a);candidates.push({team:[...team],...run,experienced:prior,loads,totalLoad:loads.reduce((a,b)=>a+b,0),random:Math.random()});return}for(let k=from;k<state.people.length;k++){const name=state.people[k];if(team.includes(name))continue;choose(k+1,[...team,name])}};choose(0,[]);candidates.sort((x,y)=>{for(let i=0;i<Math.max(x.loads.length,y.loads.length);i++){const diff=(x.loads[i]??0)-(y.loads[i]??0);if(diff)return diff}return x.totalLoad-y.totalLoad||Number(y.experienced)-Number(x.experienced)||x.start.localeCompare(y.start)||x.random-y.random});const chosen=candidates[0];if(!chosen)throw Error(`${p.label} 第 ${ti+1} 組找不到符合人員限制、禁配、請假及連續天數的 ${size} 人小隊。請檢查可用人數或調整條件。`);t.p1=chosen.team[0]||'';t.p2=chosen.team[1]||'';t.p3=chosen.team[2]||'';t.start=chosen.start;t.end=chosen.end;chosen.team.forEach(n=>used.add(n))}}state.months[currentMonth]=draft;save();renderPlanner();renderStats();msg('排班完成！已保留原本安排，未安排組別優先分配給本月出差次數較少的人員；同一週人員不重複，跨週則會檢查實際日期是否重疊。',false,true)}catch(e){msg(e.message,true)}}
 function renderLeaves(){const m=monthData();$('leaveList').innerHTML=Object.entries(m.leaves||{}).flatMap(([p,ds])=>(ds||[]).filter(d=>String(d).slice(0,7)===currentMonth).map(d=>`<span class="chip">${esc(p)}｜${esc(d)} <button class="small muted-delete" data-del-leave="${esc(p)}|${esc(d)}" ${(readOnly||!isManager)?'disabled':''}>×</button></span>`)).join('')||'<span class="muted">本月尚未設定請假日</span>';$('leaveList').querySelectorAll('[data-del-leave]').forEach(b=>b.onclick=()=>{const [p,d]=b.dataset.delLeave.split('|');m.leaves[p]=(m.leaves[p]||[]).filter(x=>x!==d);save();renderLeaves()})}
+function statsMonthRange(){
+ const month=today().slice(0,7),start=month+'-01';
+ const [y,m]=month.split('-').map(Number),last=new Date(y,m,0).getDate();
+ return {start,end:`${month}-${String(last).padStart(2,'0')}`};
+}
 function renderStats(){
- const md=monthData();
- const rec=(md.periods||[]).flatMap(period=>(period.tasks||[]).map(t=>({cases:t.cases||[],...t})));
+ const start=$('statsStart').value,end=$('statsEnd').value;
+ if(!start||!end||end<start){$('stats').innerHTML='<div class="status error">請選擇正確的統計起訖日期。</div>';return;}
+ const rec=records().filter(r=>r.start&&r.end&&r.end>=start&&r.start<=end&&taskPeople(r).length>0);
  const counts={};
  for(const p of state.people)counts[p]=rec.filter(r=>taskPeople(r).includes(p)).length;
- $('stats').innerHTML='<div class="muted" style="margin:6px 0">點擊人員姓名，即可查看該人員在 '+esc(currentMonth)+' 出差過的案件名稱。</div><table><thead><tr><th>人員</th><th>參與任務次數</th><th>案件經歷數</th></tr></thead><tbody>'+
+ $('stats').innerHTML='<div class="muted" style="margin:6px 0">統計期間：'+esc(start)+' ～ '+esc(end)+'。點擊人員姓名可查看該期間參與過的案件名稱。</div><table><thead><tr><th>人員</th><th>參與任務次數</th><th>案件經歷數</th></tr></thead><tbody>'+
  state.people.map((p,i)=>{
   const mine=rec.filter(r=>taskPeople(r).includes(p));
   const caseNames=[...new Set(mine.flatMap(r=>r.cases||[]).map(x=>String(x).trim()).filter(Boolean))];
   const detail=caseNames.length
    ?'<div style="display:flex;flex-wrap:wrap;gap:5px">'+caseNames.map(name=>`<span style="display:inline-block;padding:3px 8px;border:1px solid var(--line,#d8dee8);border-radius:5px;background:var(--soft,#f5f7fa);font-size:12px;line-height:1.4;white-space:normal">${esc(name)}</span>`).join('')+'</div>'
-   :'<span class="muted">本月份尚無出差案件。</span>';
+   :'<span class="muted">所選期間尚無出差案件。</span>';
   return `<tr><td><button type="button" class="stat-person" data-stat-person="${i}" aria-expanded="false">${esc(p)}　⌄</button></td><td>${mine.length}</td><td>${caseNames.length}</td></tr><tr class="stat-detail-row hidden" data-stat-detail="${i}"><td colspan="3"><div class="stat-detail">${detail}</div></td></tr>`;
  }).join('')+'</tbody></table>';
  $('stats').querySelectorAll('[data-stat-person]').forEach(btn=>btn.onclick=()=>{
@@ -284,6 +326,7 @@ function renderStats(){
   btn.innerHTML=esc(state.people[Number(i)])+(opening?'　⌃':'　⌄');
  });
 }
+
 function bindHistoryCasePicker(){const input=$('queryCase'),box=$('queryCaseSuggestions');let active=-1;const refresh=()=>{const q=input.value.trim().toLocaleLowerCase(),items=(state.caseCatalog||[]).filter(c=>!q||c.name.toLocaleLowerCase().includes(q));active=-1;box.innerHTML=items.length?items.map(c=>`<button type="button" class="case-suggestion" data-history-case="${esc(c.name)}">${esc(c.name)}</button>`).join(''):'<div class="case-no-result">沒有符合的案件</div>';const rect=input.getBoundingClientRect();box.style.left=Math.max(8,rect.left)+'px';box.style.top=Math.min(window.innerHeight-230,rect.bottom+4)+'px';box.style.width=Math.min(rect.width,window.innerWidth-16)+'px';box.classList.remove('hidden')};input.addEventListener('focus',refresh);input.addEventListener('input',refresh);input.addEventListener('keydown',e=>{const opts=[...box.querySelectorAll('[data-history-case]')];if(e.key==='ArrowDown'&&opts.length){e.preventDefault();active=Math.min(active+1,opts.length-1);opts.forEach((o,k)=>o.classList.toggle('active',k===active))}else if(e.key==='Enter'&&active>=0&&opts[active]){e.preventDefault();input.value=opts[active].dataset.historyCase;box.classList.add('hidden')}else if(e.key==='Escape'){box.classList.add('hidden')}});box.addEventListener('mousedown',e=>{const b=e.target.closest('[data-history-case]');if(!b)return;e.preventDefault();input.value=b.dataset.historyCase;box.classList.add('hidden');input.focus()});input.addEventListener('blur',()=>setTimeout(()=>box.classList.add('hidden'),150))}
 function searchHistory(){const c=$('queryCase').value.trim(),p=$('queryPerson').value.trim().toLocaleLowerCase();const rows=records().filter(r=>(!c||(r.cases||[]).some(x=>x===c))&&(!p||taskPeople(r).some(x=>x.toLocaleLowerCase().includes(p))));$('historyResult').innerHTML=rows.length?`<table><thead><tr><th>月份</th><th>日期</th><th>案件</th><th>人員</th><th>狀態</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.month)}<br><span class="muted">${esc(r.period)}</span></td><td>${esc(r.start||'未排日期')}～${esc(r.end||'')}</td><td>${esc((r.cases||[]).filter(x=>!c||x===c).join('、'))}</td><td>${esc(taskPeople(r).join('＋'))}</td><td>${r.archived?'已封存':'未封存'}</td></tr>`).join('')}</tbody></table>`:'<div class="muted" style="margin-top:10px">查無符合的紀錄。尚未封存的排班也會顯示，但正式歷史經驗配對以已封存月份為準。</div>'}
 $('adminOpen').onclick=()=>{if(!isManager){cloudMessage('請先使用管理者帳號登入。',true);return} $('adminCaseListInput').value=(state.caseCatalog||[]).map(c=>c.name).join('\n');$('banInput').value=state.bans.map(x=>x.join(',')).join('\n');$('caseRuleInput').value=(state.caseCatalog||[]).filter(c=>c.rule&&c.rule.type!=='none'||(c.allowed||[]).length).map(c=>{const r=c.rule||(c.allowed?.length?{type:'all',allowed:c.allowed}:{type:'none'});if(r.type==='required')return [c.name,'必須一人',r.person].join(',');if(r.type==='required_list')return [c.name,'必須一人限搭配',r.person,...(r.partners||[])].join(',');if(r.type==='required_pool')return [c.name,'至少一位指定人員',(r.required||[]).join('|'),(r.partners||[]).join('|')].join(',');if(r.type==='all')return [c.name,'全員限定',...(r.allowed||[])].join(',');return ''}).filter(Boolean).join('\n');$('adminPanel').classList.remove('hidden')};
@@ -299,12 +342,12 @@ $('unarchiveMonth').onclick=()=>{if(!readOnly||!state.archives[currentMonth]){ms
 $('archivePick').onchange=()=>{if(!$('archivePick').value)return;currentMonth=$('archivePick').value;readOnly=true;state.currentMonth=currentMonth;renderPlanner();renderLeaves();renderStats();$('monthPick').value=currentMonth;msg('已開啟封存月份，僅供查詢。',false,true)};
 bindHistoryCasePicker();
 $('searchHistory').onclick=searchHistory;
-$('updateStats').onclick=()=>{renderStats();msg(`已重新計算 ${currentMonth} 的目前安排統計。`,false,true)};
+$('updateStats').onclick=()=>{if(!$('statsStart').value||!$('statsEnd').value||$('statsEnd').value<$('statsStart').value){renderStats();return}renderStats();msg('已依照所選日期範圍重新計算出勤統計。',false,true)};
 $('backup').onclick=()=>download(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),`排班系統備份_${today()}.json`);
 $('importBtn').onclick=()=>{if(!isManager){msg('只有管理者可以匯入備份。',true);return}$('importFile').click()};$('importFile').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const x=JSON.parse(await file.text());if(!x||!Array.isArray(x.people)||!x.months||!x.archives)throw Error('備份檔格式不正確');if(!confirm('匯入會以備份檔完整取代目前雲端排班、人員、案件及請假資料，確定繼續？'))return;state=normalizeState(x);currentMonth=state.currentMonth||today().slice(0,7);state.currentMonth=currentMonth;const ok=await cloudSave();if(!ok)throw Error('雲端儲存未成功，原有雲端資料未被取代。');cloudReady=false;init();cloudReady=true;setManagerUI();msg('備份已成功匯入雲端。',false,true)}catch(err){msg('匯入失敗：'+err.message,true)}e.target.value=''};
 $('csvBtn').onclick=()=>{const rows=[['月份','週別','案件','開始日','結束日','人員一','人員二','人員三','封存']];records().forEach(r=>rows.push([r.month,r.period,(r.cases||[]).join('、'),r.start,r.end,r.p1,r.p2,r.p3,r.archived?'是':'否']));const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),`案件歷史_${today()}.csv`)};
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-function init(){state.currentMonth=currentMonth;readOnly=!!state.archives[currentMonth];renderPeople();renderCaseCatalog();renderArchives();$('monthPick').value=currentMonth;if(!state.months[currentMonth]&&!state.archives[currentMonth])state.months[currentMonth]=freshMonth(currentMonth);renderPlanner();renderLeaves();renderStats();setManagerUI();save()}
+function init(){state.currentMonth=currentMonth;readOnly=!!state.archives[currentMonth];renderPeople();renderCaseCatalog();renderArchives();$('monthPick').value=currentMonth;if(!$('statsStart').value||!$('statsEnd').value){const range=statsMonthRange();$('statsStart').value=range.start;$('statsEnd').value=range.end;}if(!state.months[currentMonth]&&!state.archives[currentMonth])state.months[currentMonth]=freshMonth(currentMonth);renderPlanner();renderLeaves();renderStats();setManagerUI();save()}
 bootCloud();
 })();
 </script></body></html>
