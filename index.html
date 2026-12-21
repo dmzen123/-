@@ -476,15 +476,35 @@ $('adminClose').onclick=()=>$('adminPanel').classList.add('hidden');
 $('savePeople').onclick=()=>{const a=$('peopleInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(new Set(a).size!==a.length){msg('人員名單有重複姓名。',true);return}state.people=a;save();renderPeople();renderPlanner();msg('人員名單已更新。',false,true)};
 $('saveBans').onclick=()=>{const oldCases=state.caseCatalog||[];const names=$('adminCaseListInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const seen=new Set();for(const n of names){const k=n.toLocaleLowerCase();if(seen.has(k)){msg(`案件清單有重複名稱「${n}」，請檢查後再儲存。`,true);return}seen.add(k)}const removedSelected=Object.entries(state.monthlyCaseSelections||{}).flatMap(([m,selected])=>(selected||[]).filter(n=>!names.some(x=>x.toLocaleLowerCase()===n.toLocaleLowerCase())).map(n=>`${m}：${n}`));if(removedSelected.length){msg(`以下案件仍被月份選用，請先從對應月份的當月案件設定移除，再更新案件清單：${removedSelected.join('、')}`,true);return}state.caseCatalog=names.map(name=>{const old=oldCases.find(c=>c.name.toLocaleLowerCase()===name.toLocaleLowerCase());return {name,rule:old?.rule||(old?.allowed?.length?{type:'all',allowed:[...old.allowed]}:{type:'none'})}});state.bans=$('banInput').value.split(/\r?\n/).map(x=>x.split(/[,，]/).map(y=>y.trim()).filter(Boolean)).filter(x=>x.length===2&&x[0]!==x[1]);const rules=$('caseRuleInput').value.split(/\r?\n/).map(x=>x.split(/[,，]/).map(y=>y.trim()).filter(Boolean)).filter(x=>x.length>=2);for(const c of state.caseCatalog)c.rule={type:'none'};for(const row of rules){const name=row[0],mode=row[1];let rule;if(mode==='必須一人'){if(row.length!==3||!state.people.includes(row[2])){msg(`案件「${name}」格式錯誤：必須一人後面請填一位有效人員。`,true);return}rule={type:'required',person:row[2]}}else if(mode==='必須一人限搭配'){const person=row[2],partners=[...new Set(row.slice(3).filter(n=>state.people.includes(n)))];if(row.length<4||!state.people.includes(person)||!partners.length){msg(`案件「${name}」格式錯誤：請填指定人員及至少一位有效搭配人員。`,true);return}rule={type:'required_list',person,partners}}else if(mode==='全員限定'){const allowed=[...new Set(row.slice(2).filter(n=>state.people.includes(n)))];if(allowed.length<2){msg(`案件「${name}」格式錯誤：全員限定至少需要兩位有效人員。`,true);return}rule={type:'all',allowed}}else if(mode==='至少一位指定人員'){const required=[...new Set((row[2]||'').split('|').map(n=>n.trim()).filter(n=>state.people.includes(n)))],partners=[...new Set((row[3]||'').split('|').map(n=>n.trim()).filter(n=>state.people.includes(n)))];if(row.length!==4||!required.length||!partners.length){msg(`案件「${name}」格式錯誤：請分別填入第一組人員及搭配名單，名單內至少各一位有效人員，並以 | 分隔。`,true);return}rule={type:'required_pool',required,partners}}else{msg(`案件「${name}」的限制類型不正確，請使用「必須一人」、「必須一人限搭配」、「全員限定」或「至少一位指定人員」。`,true);return}let c=state.caseCatalog.find(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase());if(!c){c={name,rule};state.caseCatalog.push(c)}else c.rule=rule}state.caseCatalog.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));save();renderCaseCatalog();renderPlanner();$('adminPanel').classList.add('hidden');msg('管理者設定及案件清單已儲存。',false,true)};
 $('addLeave').onclick=()=>{if(readOnly||!isManager){msg('目前為唯讀模式，不能修改請假設定。',true);return}const p=$('leavePerson').value,d=$('leaveDate').value;if(!p||!d){msg('請選擇人員及日期。',true);return}if(d.slice(0,7)!==currentMonth){msg(`請假日期必須屬於目前選取的 ${currentMonth}，請先切換月份。`,true);return}const m=monthData();m.leaves[p]=m.leaves[p]||[];if(!m.leaves[p].includes(d))m.leaves[p].push(d);m.leaves[p].sort();save();renderLeaves();msg('請假日期已新增。',false,true)};
-function handleMonthPickerChange(which){const id=which==='case'?'caseMonthPick':'monthPick';const month=$(id).value;if(!month)return;setCurrentMonth(month,{showMessage:true,message:state.archives?.[month]?'已切換至封存月份（唯讀）。':'已切換月份。'});}
-$('monthPick').onchange=()=>handleMonthPickerChange('planner');
+function commitMonthPicker(which){
+ const id=which==='case'?'caseMonthPick':'monthPick';
+ const month=$(id).value;
+ if(!month||month===currentMonth)return;
+ setCurrentMonth(month,{showMessage:true,message:state.archives?.[month]?'已切換至封存月份（唯讀）。':'已切換月份。'});
+}
+function handleMonthPickerChange(which){
+ const id=which==='case'?'caseMonthPick':'monthPick';
+ const picker=$(id);
+ // 手機原生月份輪盤可能在滑動時就更新 input/change；先暫存，等選擇器關閉（失焦）才套用。
+ if(window.matchMedia('(max-width: 760px)').matches)return;
+ commitMonthPicker(which);
+}
+function bindMonthPicker(which){
+ const id=which==='case'?'caseMonthPick':'monthPick';
+ const picker=$(id);
+ picker.addEventListener('change',()=>handleMonthPickerChange(which));
+ picker.addEventListener('blur',()=>{
+  if(window.matchMedia('(max-width: 760px)').matches)commitMonthPicker(which);
+ });
+}
+bindMonthPicker('planner');
 $('archiveMonth').onclick=()=>{if(readOnly){msg('此月份已封存。',true);return}if(!confirm(`確定封存 ${currentMonth}？封存後此月份將變成唯讀，並納入案件經驗紀錄。`))return;state.archives[currentMonth]=JSON.parse(JSON.stringify(monthData()));delete state.months[currentMonth];readOnly=true;save();renderPlanner();renderLeaves();renderArchives();renderMonthlyCasePicker();renderMonthlyCaseList();renderStats();msg(`${currentMonth} 已封存，可供日後案件及人員歷史查詢。`,false,true)};
 $('unarchiveMonth').onclick=()=>{if(!readOnly||!state.archives[currentMonth]){msg('請先從「歷史月份」選擇要解封存的月份。',true);return}if(!confirm(`確定解除 ${currentMonth} 的封存？解封存後即可重新編輯，且暫時不列入正式封存經驗紀錄。`))return;state.months[currentMonth]=JSON.parse(JSON.stringify(state.archives[currentMonth]));delete state.archives[currentMonth];readOnly=false;state.currentMonth=currentMonth;save();$('monthPick').value=currentMonth;$('caseMonthPick').value=currentMonth;renderPlanner();renderLeaves();renderArchives();renderMonthlyCasePicker();renderMonthlyCaseList();renderStats();msg(`${currentMonth} 已解封存，現在可以重新編輯。`,false,true)};
 $('archivePick').onchange=()=>{const month=$('archivePick').value;if(!month)return;setCurrentMonth(month,{showMessage:true,message:'已開啟封存月份，僅供查詢。'});};
 bindHistoryCasePicker();
 $('searchHistory').onclick=searchHistory;
 $('caseMonthPick').value=currentMonth;
-$('caseMonthPick').onchange=()=>handleMonthPickerChange('case');
+bindMonthPicker('case');
 $('caseMonthSearch').oninput=renderMonthlyCasePicker;
 $('saveMonthlyCases').onclick=saveMonthlyCases;
 $('updateStats').onclick=()=>{if(!$('statsStart').value||!$('statsEnd').value||$('statsEnd').value<$('statsStart').value){renderStats();return}renderStats();msg('已依照所選日期範圍重新計算出勤統計。',false,true)};
