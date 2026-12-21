@@ -123,6 +123,14 @@ async function loadCloudState(){
  return normalizeState({people:people.filter(p=>p.is_active!==false).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(p=>p.name),bans:isManager?bans.map(b=>[personById.get(b.person_low),personById.get(b.person_high)]).filter(x=>x[0]&&x[1]):[],months:monthsOut,archives:archivesOut,caseCatalog:catalog,monthlyCaseSelections,currentMonth:selected});
 }
 async function cloudSave(){if(!cloudReady||!isManager)return;if(saveInFlight){saveAgain=true;return;}saveInFlight=true;try{const {data,error}=await sbClient.rpc('admin_replace_state',{p_payload:state,p_expected_revision:cloudRevision});if(error)throw error;cloudRevision=Number(data?.revision??cloudRevision+1);cloudMessage('雲端資料已同步。');msg('資料已成功儲存至雲端。',false,true);return true;}catch(e){cloudMessage('雲端儲存失敗：'+(e.message||e),true);msg('雲端儲存失敗，請勿關閉頁面；請重新載入雲端資料後再操作。',true);console.error(e);return false;}finally{saveInFlight=false;if(saveAgain){saveAgain=false;cloudSave();}}}
+async function flushCloudSave(){
+ if(!cloudReady||!isManager)throw new Error('雲端尚未就緒，請稍後再試。');
+ clearTimeout(saveTimer);saveTimer=null;
+ while(saveInFlight)await new Promise(resolve=>setTimeout(resolve,40));
+ const ok=await cloudSave();
+ if(ok!==true)throw new Error('新案件尚未成功同步至雲端，請稍後重試。');
+ while(saveInFlight)await new Promise(resolve=>setTimeout(resolve,40));
+}
 async function getRevision(){const {data,error}=await sbClient.rpc('admin_get_revision');if(error)throw error;cloudRevision=Number(data||0);}
 async function refreshCloud(){mobileEditWeekIndex=null;mobileWeekIndex=null;mobileWeekMonth='';desktopEditMode=false;try{const {data:{user}}=await sbClient.auth.getUser();window.__cloudUserId=user?.id||null;if(user){currentAccountName=user.user_metadata?.username||currentAccountName||user.email?.split('@')[0]||'帳號';}else{currentAccountName='';}isManager=false;isOwner=false;if(user){const {data:role,error}=await sbClient.rpc('admin_get_my_role');if(!error&&role){isManager=true;isOwner=role==='owner';}else{await sbClient.auth.signOut();window.__cloudUserId=null;}}
  if(isManager)await getRevision();state=await loadCloudState();currentMonth=today().slice(0,7);monthlyCaseDraftMonth='';monthlyCaseDraft=[];state.currentMonth=currentMonth;readOnly=!!state.archives[currentMonth];cloudReady=false;init();cloudReady=true;setManagerUI();cloudMessage(isManager?'已連線雲端，權限已啟用。':'已連線雲端，目前為免登入瀏覽模式。');}catch(e){cloudMessage('雲端連線失敗：'+(e.message||e),true);console.error(e);}}
@@ -343,7 +351,50 @@ $('planner').querySelectorAll('[data-period-label]').forEach(e=>e.onchange=()=>{
 });
 $('planner').querySelectorAll('[data-days],[data-p1],[data-p2],[data-p3]').forEach(e=>e.onchange=()=>{const [i,j]=e.dataset.task.split(',').map(Number),t=ensureTasks(md.periods[i])[j];if(e.hasAttribute('data-days'))t.days=Math.max(1,Math.min(31,parseInt(e.value)||1));if(e.hasAttribute('data-p1'))t.p1=e.value;if(e.hasAttribute('data-p2'))t.p2=e.value;if(e.hasAttribute('data-p3'))t.p3=e.value;save()});
 $('planner').querySelectorAll('[data-team-add],[data-team-remove]').forEach(b=>b.onclick=()=>{const parts=(b.dataset.teamAdd||b.dataset.teamRemove).split(',').map(Number),[i,j,k]=parts,t=ensureTasks(md.periods[i])[j];if(b.hasAttribute('data-team-add')){if(t.teamSize===1)t.teamSize=2;else if(t.teamSize===2)t.teamSize=3}else{if(k===2&&t.teamSize===3){t.p2=t.p3;t.p3='';t.teamSize=2}else if(k===3&&t.teamSize===3){t.p3='';t.teamSize=2}else if(k===2&&t.teamSize===2){t.p2='';t.teamSize=1}}t.start='';t.end='';save();renderPlanner()});
-function addTaskCase(i,j){const input=$(`caseEntry_${i}_${j}`);let name=input?input.value.trim():'';if(!name)return;const known=(state.caseCatalog||[]).find(c=>c.name.toLocaleLowerCase()===name.toLocaleLowerCase());if(known)name=known.name;else{msg(`案件清單中找不到「${name}」，請先到案件清單新增。`,true);return}const available=state.monthlyCaseSelections?.[currentMonth]||[];if(!available.includes(name)){msg(`「${name}」尚未加入 ${currentMonth} 的當月案件清單，請先到案件清單勾選並儲存。`,true);return}const t=ensureTasks(md.periods[i])[j];t.cases=t.cases||[];if(!t.cases.includes(name))t.cases.push(name);if(input)input.value='';save();renderPlanner()}
+async function addTaskCase(i,j){
+ const input=$(`caseEntry_${i}_${j}`);let name=input?input.value.trim():'';if(!name)return;
+ const known=(state.caseCatalog||[]).find(c=>c.name.toLocaleLowerCase()===name.toLocaleLowerCase());
+ let newlyCreated=false;
+ if(known){name=known.name;}
+ else{
+  if(!confirm(`案件清單中尚未有「${name}」。是否新增此案件，並直接加入 ${currentMonth} 年 ${Number(currentMonth.slice(5,7))} 月的執行案件？`))return;
+  state.caseCatalog.push({name,rule:{type:'none'}});
+  state.caseCatalog.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+  newlyCreated=true;
+  renderCaseCatalog();
+  try{
+   // 先將新案件寫入 cases 資料表，再把它加入本月清單，避免月清單 RPC 找不到案件 ID。
+   save();
+   await flushCloudSave();
+   const nextSelected=[...new Set([...(state.monthlyCaseSelections?.[currentMonth]||[]),...scheduledCasesForMonth(currentMonth),name])];
+   const {data:rows,error:caseError}=await sbClient.from('cases').select('id,name').in('name',nextSelected);
+   if(caseError)throw caseError;
+   const idByName=new Map((rows||[]).map(r=>[r.name,r.id]));
+   const missing=nextSelected.filter(n=>!idByName.has(n));
+   if(missing.length)throw new Error(`雲端找不到案件資料：${missing.join('、')}`);
+   const {error:monthError}=await sbClient.rpc('admin_replace_monthly_cases',{p_month_key:currentMonth,p_case_ids:nextSelected.map(n=>idByName.get(n))});
+   if(monthError)throw monthError;
+   state.monthlyCaseSelections=state.monthlyCaseSelections||{};
+   state.monthlyCaseSelections[currentMonth]=nextSelected.sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+   if(monthlyCaseDraftMonth===currentMonth&&!monthlyCaseDraft.includes(name))monthlyCaseDraft.push(name);
+   renderMonthlyCasePicker();renderMonthlyCaseList();
+  }catch(e){
+   msg(`案件「${name}」已加入案件清單，但尚未成功加入本月執行案件：${e.message||e}。請確認雲端連線後再試。`,true);
+   console.error(e);
+   return;
+  }
+ }
+ const available=state.monthlyCaseSelections?.[currentMonth]||[];
+ if(!available.includes(name)){
+  msg(`「${name}」尚未加入 ${currentMonth} 的當月案件清單，請先到「每月執行案件設定」選取。`,true);
+  return;
+ }
+ const t=ensureTasks(md.periods[i])[j];t.cases=t.cases||[];
+ if(!t.cases.includes(name))t.cases.push(name);
+ if(input)input.value='';
+ save();renderPlanner();
+ if(newlyCreated)msg(`已新增案件「${name}」，並加入 ${currentMonth} 當月案件及目前組別。`,false,true);
+}
 $('planner').querySelectorAll('[data-case-entry]').forEach(e=>{const [i,j]=e.dataset.caseEntry.split(',').map(Number);e.id=`caseEntry_${i}_${j}`;const wrap=e.closest('.case-entry-wrap'),box=wrap.querySelector('.case-suggestions');let active=-1;const refreshOptions=()=>{const q=e.value.trim().toLocaleLowerCase(),selected=new Set(state.monthlyCaseSelections?.[currentMonth]||[]),items=(state.caseCatalog||[]).filter(c=>selected.has(c.name)&&(!q||c.name.toLocaleLowerCase().includes(q)));active=-1;box.innerHTML=items.length?items.map((c,k)=>`<button type="button" class="case-suggestion" data-case-suggest="${esc(c.name)}">${esc(c.name)}</button>`).join(''):'<div class="case-no-result">當月案件清單中沒有符合的案件，請先到「案件清單」選入本月案件。</div>';const rect=e.getBoundingClientRect();box.style.left=Math.max(8,rect.left)+'px';box.style.top=Math.min(window.innerHeight-230,rect.bottom+4)+'px';box.style.width=Math.min(rect.width,window.innerWidth-16)+'px';box.classList.remove('hidden')};e.addEventListener('focus',refreshOptions);e.addEventListener('input',refreshOptions);e.addEventListener('keydown',ev=>{const opts=[...box.querySelectorAll('[data-case-suggest]')];if(ev.key==='ArrowDown'&&opts.length){ev.preventDefault();active=Math.min(active+1,opts.length-1);opts.forEach((o,k)=>o.classList.toggle('active',k===active));opts[active].focus()}else if(ev.key==='Enter'){ev.preventDefault();if(document.activeElement?.dataset?.caseSuggest){e.value=document.activeElement.dataset.caseSuggest;box.classList.add('hidden')}addTaskCase(i,j)}else if(ev.key==='Escape'){box.classList.add('hidden')}});box.addEventListener('mousedown',ev=>{const b=ev.target.closest('[data-case-suggest]');if(!b)return;ev.preventDefault();e.value=b.dataset.caseSuggest;box.classList.add('hidden');e.focus()});box.addEventListener('click',ev=>{const b=ev.target.closest('[data-case-suggest]');if(!b)return;e.value=b.dataset.caseSuggest;box.classList.add('hidden');e.focus()});e.addEventListener('blur',()=>setTimeout(()=>box.classList.add('hidden'),150));});$('planner').querySelectorAll('[data-case-add]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.caseAdd.split(',').map(Number);addTaskCase(i,j)});$('planner').querySelectorAll('[data-task-remove-case]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.taskRemoveCase.split(',').map(Number),t=ensureTasks(md.periods[i])[j];t.cases=t.cases.filter(c=>c!==b.dataset.removeName);save();renderPlanner()});
 $('planner').querySelectorAll('[data-del-period]').forEach(e=>e.onclick=()=>{const i=+e.dataset.delPeriod;if(confirm('刪除此週別及其中任務？')){md.periods.splice(i,1);save();renderPlanner()}});$('planner').querySelectorAll('[data-add-task]').forEach(e=>e.onclick=()=>{const i=+e.dataset.addTask;md.periods[i].tasks.push({id:uid(),cases:[],days:1,caseAllowed:{},p1:'',p2:'',p3:'',teamSize:2,start:'',end:''});save();renderPlanner()});$('planner').querySelectorAll('[data-del-task]').forEach(e=>e.onclick=()=>{const [i,j]=e.dataset.delTask.split(',').map(Number);if(confirm('確定刪除此出差組別？')){md.periods[i].tasks.splice(j,1);save();renderPlanner()}});$('planner').querySelector('#addPeriod').onclick=()=>{md.periods.push({id:uid(),label:`第${['一','二','三','四','五','六','七','八','九','十'][md.periods.length]||md.periods.length+1}週`,start:'',end:'',tasks:[]});save();renderPlanner()};$('planner').querySelector('#drawMonth').onclick=drawAll;$('planner').querySelectorAll('[data-draw-task]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.drawTask.split(',').map(Number);drawOneTask(i,j)});$('planner').querySelector('#clearMonth').onclick=()=>{if(confirm('確定清除本月所有出差組別的配對及日期？案件選擇、限制與請假資料會保留。')){md.periods.forEach(p=>ensureTasks(p).forEach(t=>{t.p1='';t.p2='';t.p3='';t.start='';t.end=''}));save();renderPlanner();msg('本月所有組別配對及出差日期已清除。',false,true)}}}
 function taskHTML(t,i,j){const selected=t.cases||[],n=Math.max(1,Math.min(3,Number(t.teamSize)||2));const personField=(k,val)=>`<div class="person-field"><label>人員${['一','二','三'][k-1]}（可留空由系統抽籤）</label><div class="person-select"><select data-task="${i},${j}" data-p${k}="1" ${(readOnly||!isManager)?'disabled':''}>${personOptions(val)}</select>${k>1?`<button type="button" class="tiny-control" data-team-remove="${i},${j},${k}" title="移除此人員" ${(readOnly||!isManager)?'disabled':''}>－</button>`:''}</div></div>`;const assigned=[t.p1,t.p2,t.p3].filter(Boolean).length;const showDraw=selected.length>0&&assigned<n;return `<div class="task"><div class="taskhead"><strong>第 ${j+1} 組</strong><button class="small muted-delete" data-del-task="${i},${j}" ${(readOnly||!isManager)?'disabled':''}>刪除此組</button></div><div class="inline" style="margin:8px 0"><div class="case-entry-wrap"><input autocomplete="off" lang="zh-TW" placeholder="輸入案件名稱搜尋，例如：森" data-case-entry="${i},${j}" ${(readOnly||!isManager)?'disabled':''}><div class="case-suggestions hidden"></div></div><button class="small secondary" data-case-add="${i},${j}" ${(readOnly||!isManager)?'disabled':''}>加入案件</button></div><div class="chips">${selected.map(c=>`<span class="chip">${esc(c)} <button class="small case-delete" data-task-remove-case="${i},${j}" data-remove-name="${esc(c)}" ${(readOnly||!isManager)?'disabled':''}>×</button></span>`).join('')||'<span class="muted">尚未加入案件</span>'}</div><div class="three"><div><label>本組案件合計出差天數（連續）</label><input type="number" min="1" max="31" data-task="${i},${j}" data-days="1" value="${t.days||1}" ${(readOnly||!isManager)?'disabled':''}></div><div class="team-fields">${personField(1,t.p1)}${n>=2?personField(2,t.p2):''}${n>=3?personField(3,t.p3):''}<button type="button" class="tiny-control add-control" data-team-add="${i},${j}" title="增加一位人員" ${readOnly||!isManager||n>=3?'disabled':''}>＋</button></div></div>${showDraw?`<div class="task-footer"><button type="button" class="task-draw" data-draw-task="${i},${j}" ${(readOnly||!isManager)?'disabled':''}>抽籤</button></div>`:''}</div>`}
